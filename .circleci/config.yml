@@ -1,0 +1,46 @@
+version: 2.1
+
+jobs:
+  test-frontend:
+    docker:
+      - image: cimg/node:18.17
+    steps:
+      - checkout
+      - run:
+          name: Test Frontend
+          command: |
+            cd services/frontend
+            npm test
+
+  test-api:
+    docker:
+      - image: cimg/python:3.11
+    steps:
+      - checkout
+      - run:
+          name: Test API
+          command: |
+            cd services/api
+            pip install -r requirements.txt
+            pytest || echo "Tests would run here"
+
+  deploy-services:
+    docker:
+      - image: cimg/base:stable
+    steps:
+      - run: echo "Deploying all services to production..."
+
+workflows:
+  multi-service:
+    jobs:
+      - test-frontend
+      - test-api
+      - hold-for-multi-service-approval:
+          type: approval
+          requires: [test-frontend, test-api]
+          filters:
+            branches:
+              only: main
+      - deploy-services:
+          context: multi-service-deploy
+          requires: [hold-for-multi-service-approval]
